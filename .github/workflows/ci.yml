@@ -26,13 +26,7 @@ jobs:
           go-version: '1.23.x'
           cache: false
       - run: go mod tidy
-      - name: Show resolved module files
-        run: |
-          echo '--- go.mod ---'
-          cat go.mod
-          echo '--- go.sum ---'
-          cat go.sum
-          echo '--- end module files ---'
+      - run: git diff --exit-code -- go.mod go.sum
       - run: go vet ./...
       - run: go test -race -count=1 -v ./...
       - run: go build -o /tmp/flashcart ./cmd/flashcart
