@@ -1,0 +1,33 @@
+@base = http://127.0.0.1:8080
+@user = demo-user
+@admin = demo-admin
+### Health
+GET {{base}}/healthz
+### Catalog
+GET {{base}}/api/v1/products
+### Set cart
+PUT {{base}}/api/v1/cart/keyboard
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"quantity": 2}
+### Cart
+GET {{base}}/api/v1/cart
+Authorization: Bearer {{user}}
+### Checkout
+POST {{base}}/api/v1/orders
+Authorization: Bearer {{user}}
+Idempotency-Key: demo-checkout-1
+Content-Type: application/json
+
+{"items":[{"product_id":"keyboard","quantity":2}]}
+### Different payload, same key
+POST {{base}}/api/v1/orders
+Authorization: Bearer {{user}}
+Idempotency-Key: demo-checkout-1
+Content-Type: application/json
+
+{"items":[{"product_id":"keyboard","quantity":1}]}
+### Events
+GET {{base}}/api/v1/admin/outbox
+Authorization: Bearer {{admin}}

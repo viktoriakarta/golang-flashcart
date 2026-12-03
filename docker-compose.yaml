@@ -1,0 +1,43 @@
+name: flashcart
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: flashcart
+      POSTGRES_USER: flashcart
+      POSTGRES_PASSWORD: local-dev-only
+    ports:
+      - "127.0.0.1:${DB_PORT:-55433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flashcart -d flashcart"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: migrate/migrate:v4.19.1
+    volumes:
+      - ./migrations:/migrations:ro
+    command: ["-path", "/migrations", "-database", "postgres://flashcart:local-dev-only@db:5432/flashcart?sslmode=disable", "up"]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build: .
+    environment:
+      ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://flashcart:local-dev-only@db:5432/flashcart?sslmode=disable
+      USER_TOKEN: ${USER_TOKEN:-demo-user}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-demo-admin}
+      WORKERS: ${WORKERS:-4}
+      DEMO_RETRY: ${DEMO_RETRY:-0}
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  pgdata:
