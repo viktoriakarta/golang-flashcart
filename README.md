@@ -1,14 +1,14 @@
 # FlashCart
 
-REST API for a small online store written in Go. Includes a product catalog, shopping cart, orders and background processing of order events.
+REST API небольшого интернет-магазина на Go. В проекте реализованы каталог товаров, корзина, оформление заказов и фоновая обработка событий.
 
-## Stack
+## Стек
 
 Go, PostgreSQL, pgx, net/http, Zap, envconfig, validator, Docker Compose, Make, GitHub Actions.
 
-## Run locally
+## Запуск
 
-Requirements: Go 1.23.2+, Docker Compose and Make.
+Для локального запуска нужны Go 1.23.2 или новее, Docker Compose и Make.
 
 ```bash
 cp .env.example .env
@@ -17,35 +17,42 @@ make migrate-up
 make run
 ```
 
-API: http://localhost:8080. PostgreSQL uses local port 55433. The initial migration adds three sample products.
+API доступен по адресу http://localhost:8080. PostgreSQL использует порт 55433. При выполнении первой миграции в каталог добавляются три тестовых товара.
 
-Alternatively, run everything with `make deploy`. Stop containers with `make env-down`.
+Запуск приложения и базы в Docker:
+
+```bash
+make deploy
+```
+
+Остановка контейнеров: `make env-down`.
 
 ## API
 
-| Method | Path | Description |
+| Метод | Путь | Описание |
 |---|---|---|
-| GET | /healthz | Health check |
-| GET | /api/v1/products | Product catalog |
-| POST | /api/v1/products | Create product (admin) |
-| GET | /api/v1/cart | View cart |
-| PUT | /api/v1/cart/{id} | Set quantity (0 removes item) |
-| POST | /api/v1/orders | Create order |
-| GET | /api/v1/orders/{id} | Get order |
-| GET | /api/v1/admin/outbox | Event statistics (admin) |
+| GET | /healthz | Проверка доступности приложения и БД |
+| GET | /api/v1/products | Список товаров |
+| POST | /api/v1/products | Добавление товара (администратор) |
+| GET | /api/v1/cart | Просмотр корзины |
+| PUT | /api/v1/cart/{id} | Изменение количества товара (0 — удаление) |
+| POST | /api/v1/orders | Создание заказа |
+| GET | /api/v1/orders/{id} | Получение заказа |
+| GET | /api/v1/admin/outbox | Статистика событий (администратор) |
 
-See [requests.http](requests.http) for request examples.
+Примеры HTTP-запросов находятся в файле [requests.http](requests.http).
 
-## Order processing
+## Особенности реализации
 
-- PostgreSQL transactions and SELECT FOR UPDATE prevent overselling.
-- Repeating a request with the same idempotency key and items returns the existing order. A different payload returns HTTP 409.
-- Orders and outbox events are saved in one transaction. A worker pool processes events with SKIP LOCKED, leases and retries.
-- Graceful shutdown stops the HTTP server and workers before closing database connections.
+- Транзакции и блокировки строк PostgreSQL (SELECT FOR UPDATE) защищают от продажи товаров сверх остатка.
+- Идемпотентность: повторный запрос с тем же ключом и списком товаров возвращает существующий заказ. Если содержимое отличается, API отвечает 409.
+- Transactional Outbox: заказ и событие сохраняются в одной транзакции.
+- Worker Pool обрабатывает события в фоне. Для распределения задач используются SKIP LOCKED, временное резервирование событий и повторные попытки.
+- Graceful Shutdown позволяет корректно остановить HTTP-сервер и воркеры перед закрытием соединений с БД.
 
-The application uses HTTP, service and repository layers. PostgreSQL is the only storage backend.
+Код разделён на HTTP-обработчики, сервисы и репозитории. PostgreSQL — единственное хранилище данных.
 
-## Tests
+## Тестирование
 
 ```bash
 make test
@@ -53,10 +60,10 @@ make vet
 make loadtest
 ```
 
-The load test requires a running API. It creates a product with 20 units and sends 100 concurrent orders. Expected result: 20 successful orders and 80 stock conflicts.
+Для нагрузочного теста необходимо запустить API. Тест создаёт товар с остатком 20 единиц и отправляет 100 конкурентных запросов на покупку. Ожидаемый результат: 20 созданных заказов и 80 отказов из-за недостаточного остатка.
 
-Integration tests require a disposable PostgreSQL database configured via TEST_DATABASE_URL. Run them with `make test-postgres`. CI uses a PostgreSQL service.
+Интеграционные тесты запускаются командой `make test-postgres`. Для них нужно указать TEST_DATABASE_URL отдельной тестовой базы PostgreSQL. В GitHub Actions тесты выполняются автоматически.
 
-## Limitations
+## Ограничения
 
-Learning project. Authentication uses local demo tokens (demo-user and demo-admin), not JWT. Notifications are stored in the database; no email is sent. Checkout accepts an explicit item list and does not clear the cart. Prices are stored as integer cents.
+Это учебный проект. Для авторизации используются демонстрационные токены demo-user и demo-admin, а не JWT. Уведомления сохраняются в БД без отправки писем. При оформлении заказа список товаров передаётся в запросе, корзина автоматически не очищается. Цены хранятся в целых центах.
