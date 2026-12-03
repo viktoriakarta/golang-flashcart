@@ -1,0 +1,32 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: flashcart
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: flashcart_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd 'pg_isready -U flashcart -d flashcart_test'
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://flashcart:test-only@localhost:5432/flashcart_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - run: go mod tidy
+      - run: go vet ./...
+      - run: go test -race -count=1 -v ./...
+      - run: go build -o /tmp/flashcart ./cmd/flashcart
+      - run: docker build -t flashcart:ci .
